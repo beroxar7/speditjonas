@@ -30,6 +30,38 @@ import {
 // --- ADMIN-PASSWORT (hier jederzeit änderbar) ---
 const ADMIN_PASSWORD = "adminprime7";
 
+// --- LIVE-STATUS-TICKER (20 Sprüche nach Fortschritt) ---
+const STATUS_QUOTES = {
+  start: [
+    'Kaffee wird im Büro aufgesetzt. Auftrag wird gleich mental verarbeitet.',
+    'Lieferschein wird noch mit dem guten Stift ausgefüllt.',
+    'Spitzhacke wird gesucht. Liegt garantiert wieder nicht da, wo sie hingehört.',
+    'Disponent prüft kurz, ob das wirklich bestellt wurde oder ein Tippfehler ist.',
+    'Auftrag ausgedruckt, angeguckt, kurz geseufzt, akzeptiert.',
+  ],
+  farming: [
+    'Kurz im Nether verfahren – Wende im 1x1-Gang.',
+    'Wurde von einem Skelett unterbrochen. Kurze Reklamationspause.',
+    'Ausgedehnte Raucherpause auf der Laderampe. Die Spitzhacke muss kurz abkühlen.',
+    'Mitarbeiter diskutiert mit einem Villager über den fairen Preis.',
+    'Lieferung verzögert sich: Disponent liegt mit leichter Lebenskrise unter der Decke und starrt an die Wand.',
+  ],
+  packing: [
+    'Mitarbeiter hat kurz „5 Minuten frische Luft“ gebraucht. Ist jetzt seit 40 Minuten draußen.',
+    'Zählfehler beim Nachzählen. Wird jetzt als „großzügig aufgerundet“ verbucht.',
+    'Heute wird nur das Nötigste verpackt. Der Rest ist ein Problem für Zukunfts-Jonas.',
+    'Lieferschein wird doppelt gefaltet, damit er seriös aussieht.',
+    'Motivationsloch erfolgreich umfahren – zumindest für diese eine Kiste.',
+  ],
+  shipping: [
+    'Happy Ghast wird noch kurz getankt und gestreichelt.',
+    'Koordinaten zweimal gecheckt – diesmal landen wir nicht beim Nachbarn.',
+    'Wegen Rückenwind im Anflug auf eure Basis.',
+    'Fahrer hat die Sonnenbrille aufgesetzt. Zustellung steht unmittelbar bevor.',
+    'Klingel wird gesucht… ach egal, wir stellen’s einfach ins Fass.',
+  ],
+};
+
 // Deine Firebase-Konfiguration
 const firebaseConfig = {
   apiKey: "AIzaSyC5xkshT3gIOQs7-_VVSyF8JriMHLfU91Y",
@@ -62,6 +94,7 @@ export default function App() {
   const [customers, setCustomers] = useState([]);
   const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'customers'
   const [copiedId, setCopiedId] = useState(null);
+  const [quoteIndex, setQuoteIndex] = useState(0);
 
   // Admin-Login Status (bleibt erhalten, solange der Tab offen ist)
   const [isAdmin, setIsAdmin] = useState(
@@ -74,7 +107,7 @@ export default function App() {
   const trackingIdFromUrl = urlParams.get('track');
   const [trackingId, setTrackingId] = useState(trackingIdFromUrl);
 
-  // Formular für neue Bestellung (jetzt mit mehreren Items)
+  // Formular für neue Bestellung (mit mehreren Items)
   const [showOrderForm, setShowOrderForm] = useState(false);
   const [newOrder, setNewOrder] = useState({
     customerId: '',
@@ -113,6 +146,14 @@ export default function App() {
     };
   }, []);
 
+  // Alle 8 Sekunden den Live-Spruch weiterschalten
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setQuoteIndex((prev) => prev + 1);
+    }, 8000);
+    return () => clearInterval(timer);
+  }, []);
+
   const handleLogin = (e) => {
     e.preventDefault();
     if (passwordInput === ADMIN_PASSWORD) {
@@ -145,6 +186,16 @@ export default function App() {
       current: items.reduce((sum, i) => sum + (Number(i.currentAmount) || 0), 0),
       target: items.reduce((sum, i) => sum + (Number(i.targetAmount) || 0), 0),
     };
+  };
+
+  const getLiveQuote = (order) => {
+    if (order.delivered) return 'Erfolgreich im Briefkasten abgestellt – Feierabend!';
+    const pct = getProgress(order);
+    let pool = STATUS_QUOTES.start;
+    if (pct >= 86) pool = STATUS_QUOTES.shipping;
+    else if (pct >= 51) pool = STATUS_QUOTES.packing;
+    else if (pct >= 16) pool = STATUS_QUOTES.farming;
+    return pool[quoteIndex % pool.length];
   };
 
   const getStatusInfo = (order) => {
@@ -311,6 +362,7 @@ export default function App() {
     const pct = getProgress(order);
     const totals = getTotals(order);
     const status = getStatusInfo(order);
+    const liveQuote = getLiveQuote(order);
 
     return (
       <div className="min-h-screen bg-slate-100">
@@ -354,6 +406,19 @@ export default function App() {
                   Bestellung für {order.customerName}
                 </h2>
                 <p className="text-xs text-slate-500">{items.length} Position(en)</p>
+              </div>
+
+              {/* Live-Status-Ticker */}
+              <div className="bg-amber-50 border-l-4 border-[#FFCC00] px-4 py-3 rounded-r-xl flex items-start gap-3">
+                <Truck className="w-5 h-5 text-[#D40511] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                    Aktuelle Live-Meldung
+                  </p>
+                  <p className="text-sm font-medium text-slate-800 italic mt-0.5">
+                    „{liveQuote}“
+                  </p>
+                </div>
               </div>
 
               {/* Gesamt-Fortschrittsbalken */}
