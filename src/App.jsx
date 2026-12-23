@@ -24,7 +24,11 @@ import {
   Clock,
   Box,
   X,
+  Lock,
 } from 'lucide-react';
+
+// --- ADMIN-PASSWORT (hier jederzeit änderbar) ---
+const ADMIN_PASSWORD = "adminprime7";
 
 // Deine Firebase-Konfiguration
 const firebaseConfig = {
@@ -58,6 +62,13 @@ export default function App() {
   const [customers, setCustomers] = useState([]);
   const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'customers'
   const [copiedId, setCopiedId] = useState(null);
+
+  // Admin-Login Status (bleibt erhalten, solange der Tab offen ist)
+  const [isAdmin, setIsAdmin] = useState(
+    () => sessionStorage.getItem('speditjonas_admin') === 'true'
+  );
+  const [passwordInput, setPasswordInput] = useState('');
+  const [passwordError, setPasswordError] = useState(false);
 
   const urlParams = new URLSearchParams(window.location.search);
   const trackingIdFromUrl = urlParams.get('track');
@@ -101,6 +112,23 @@ export default function App() {
       unsubCustomers();
     };
   }, []);
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+    if (passwordInput === ADMIN_PASSWORD) {
+      setIsAdmin(true);
+      sessionStorage.setItem('speditjonas_admin', 'true');
+      setPasswordError(false);
+      setPasswordInput('');
+    } else {
+      setPasswordError(true);
+    }
+  };
+
+  const handleLogout = () => {
+    setIsAdmin(false);
+    sessionStorage.removeItem('speditjonas_admin');
+  };
 
   // Gesamtfortschritt über alle Items eines Auftrags berechnen
   const getProgress = (order) => {
@@ -255,7 +283,7 @@ export default function App() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  // --- KUNDEN-TRACKING-ANSICHT ---
+  // --- KUNDEN-TRACKING-ANSICHT (immer öffentlich ohne Passwort) ---
   if (trackingId) {
     const order = orders.find((o) => o.id === trackingId);
     if (!order) {
@@ -418,6 +446,66 @@ export default function App() {
     );
   }
 
+  // --- ADMIN-LOGIN-BILDSCHIRM ---
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex flex-col">
+        <header className="bg-[#FFCC00] border-b-4 border-[#D40511] px-6 py-4 shadow-sm">
+          <div className="max-w-5xl mx-auto">
+            <h1 className="text-2xl font-black tracking-tight text-[#D40511] italic">
+              SPEED IT GmbH
+            </h1>
+            <p className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+              Dispositions-Zentrale · Speditjonas
+            </p>
+          </div>
+        </header>
+
+        <main className="flex-1 flex items-center justify-center p-6">
+          <form
+            onSubmit={handleLogin}
+            className="bg-white w-full max-w-sm p-6 rounded-2xl shadow-md border border-slate-200 space-y-4"
+          >
+            <div className="flex items-center gap-2 text-[#D40511]">
+              <Lock className="w-5 h-5" />
+              <h2 className="text-lg font-bold text-slate-900">Admin-Bereich</h2>
+            </div>
+            <p className="text-xs text-slate-500">
+              Bitte gib das Admin-Passwort ein, um Aufträge und Kunden zu verwalten.
+            </p>
+
+            <div>
+              <input
+                type="password"
+                autoFocus
+                required
+                placeholder="Passwort eingeben..."
+                value={passwordInput}
+                onChange={(e) => {
+                  setPasswordInput(e.target.value);
+                  setPasswordError(false);
+                }}
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D40511]"
+              />
+              {passwordError && (
+                <p className="text-xs font-bold text-red-600 mt-1.5">
+                  Falsches Passwort. Bitte erneut versuchen.
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              className="w-full bg-[#D40511] hover:bg-red-700 text-white py-2 rounded-lg text-sm font-bold transition"
+            >
+              Anmelden
+            </button>
+          </form>
+        </main>
+      </div>
+    );
+  }
+
   // --- ADMIN-DASHBOARD ---
   return (
     <div className="min-h-screen bg-slate-100 pb-12">
@@ -432,22 +520,31 @@ export default function App() {
             </p>
           </div>
 
-          <div className="flex bg-white/80 p-1 rounded-xl gap-1">
+          <div className="flex items-center gap-2">
+            <div className="flex bg-white/80 p-1 rounded-xl gap-1">
+              <button
+                onClick={() => setActiveTab('orders')}
+                className={`px-4 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition ${
+                  activeTab === 'orders' ? 'bg-[#D40511] text-white' : 'text-slate-700 hover:bg-white'
+                }`}
+              >
+                <Package className="w-4 h-4" /> Aufträge ({orders.length})
+              </button>
+              <button
+                onClick={() => setActiveTab('customers')}
+                className={`px-4 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition ${
+                  activeTab === 'customers' ? 'bg-[#D40511] text-white' : 'text-slate-700 hover:bg-white'
+                }`}
+              >
+                <Users className="w-4 h-4" /> Kunden ({customers.length})
+              </button>
+            </div>
             <button
-              onClick={() => setActiveTab('orders')}
-              className={`px-4 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition ${
-                activeTab === 'orders' ? 'bg-[#D40511] text-white' : 'text-slate-700 hover:bg-white'
-              }`}
+              onClick={handleLogout}
+              className="text-xs font-bold bg-white/70 hover:bg-white text-slate-700 px-3 py-2 rounded-xl"
+              title="Ausloggen"
             >
-              <Package className="w-4 h-4" /> Aufträge ({orders.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('customers')}
-              className={`px-4 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition ${
-                activeTab === 'customers' ? 'bg-[#D40511] text-white' : 'text-slate-700 hover:bg-white'
-              }`}
-            >
-              <Users className="w-4 h-4" /> Kunden ({customers.length})
+              Sperren
             </button>
           </div>
         </div>
